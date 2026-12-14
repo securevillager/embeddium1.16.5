@@ -18,7 +18,7 @@ public class MixinClassValidator {
         try {
             bytecode = Files.readAllBytes(classPath);
         } catch (IOException e) {
-            e.printStackTrace();
+            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinClassValidator", e);
             return false;
         }
 

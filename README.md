@@ -2,6 +2,11 @@
 
 # Embeddium
 
+> **Note:** This is an unofficial Minecraft **1.16.5 / Forge 36.x** port of Embeddium. The feature list below describes
+> upstream Embeddium (1.20.1 and older); it is not supported by embeddedt or CaffeineMC. Report problems with this port
+> to whoever distributes it, not to upstream.
+
+
 [![Modrinth Downloads](https://img.shields.io/modrinth/dt/sk9rgfiA?label=Modrinth&labelColor=%232D2D2D)](https://modrinth.com/mod/embeddium)
 [![Modrinth Version](https://img.shields.io/modrinth/v/sk9rgfiA?label=Latest%20version&labelColor=%232D2D2D)](https://modrinth.com/mod/embeddium/versions)
 [![](http://cf.way2muchnoise.eu/short_embeddium_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/embeddium)

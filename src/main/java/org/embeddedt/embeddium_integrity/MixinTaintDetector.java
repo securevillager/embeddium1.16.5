@@ -86,7 +86,7 @@ public class MixinTaintDetector implements IExtension {
             m.setAccessible(true);
             mh = MethodHandles.publicLookup().unreflectGetter(m).asType(MethodType.methodType(Set.class, ClassInfo.class));
         } catch(ReflectiveOperationException | RuntimeException e) {
-            e.printStackTrace();
+            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
         }
         GET_MIXINS_ON_CLASS_INFO = mh;
         EnforceLevel propertyLevel = EnforceLevel.valueOf(System.getProperty("embeddium.mixinTaintEnforceLevel", DEFAULT_ENFORCE_LEVEL.name()));
@@ -117,7 +117,7 @@ public class MixinTaintDetector implements IExtension {
                     newActiveExtensions.add(instance);
                     activeExtensionsField.set(internalExtensions, Collections.unmodifiableList(newActiveExtensions));
                 } catch(ReflectiveOperationException | RuntimeException e) {
-                    e.printStackTrace();
+                    org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
                 }
             }
         }

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.TranslatableComponent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.opengl.ARBDebugOutput;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 
 import static me.jellysquid.mods.sodium.client.SodiumClientMod.MODNAME;
@@ -44,6 +45,8 @@ public class LateDriverScanner {
         LOGGER.info("OpenGL Renderer: {}", driver.renderer());
         LOGGER.info("OpenGL Version: {}", driver.version());
 
+        checkOpenGLVersion(driver);
+
         if (!isSupportedNvidiaDriver(driver)) {
             Console.instance()
                     .logMessage(MessageLevel.SEVERE, new TranslatableComponent("sodium.console.broken_nvidia_driver"), 30.0);
@@ -61,6 +64,24 @@ public class LateDriverScanner {
             // 550 versions, even if __GL_THREADED_OPTIMIZATIONS=1 is explicitly provided.
             GL11.glEnable(ARBDebugOutput.GL_DEBUG_OUTPUT_SYNCHRONOUS_ARB);
         }
+    }
+
+    /**
+     * The chunk renderer uses GLSL 330 shaders, fences and uniform buffers, so OpenGL 3.3 is the minimum. Without
+     * this check, an unsupported context (e.g. the macOS legacy 2.1 profile) fails later with an obscure shader or
+     * "function not available" error.
+     */
+    private static void checkOpenGLVersion(GLContextInfo driver) {
+        if (GL.getCapabilities().OpenGL33) {
+            return;
+        }
+
+        Console.instance()
+                .logMessage(MessageLevel.SEVERE, new TranslatableComponent("sodium.console.unsupported_opengl"), 30.0);
+
+        LOGGER.error("OpenGL 3.3 or newer is required by " + MODNAME + ", but this context reports version '{}' ({} / {}). " +
+                "The game will most likely fail to render terrain. Update your graphics drivers, or remove " + MODNAME + ".",
+                driver.version(), driver.vendor(), driver.renderer());
     }
 
     // https://github.com/CaffeineMC/sodium-fabric/issues/1486

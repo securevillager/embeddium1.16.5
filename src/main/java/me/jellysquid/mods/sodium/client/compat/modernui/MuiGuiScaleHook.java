@@ -40,7 +40,7 @@ public class MuiGuiScaleHook {
             try {
                 return ((int)calcGuiScalesMethod.invoke(null)) & 0xf;
             } catch(Throwable e) {
-                e.printStackTrace();
+                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MuiGuiScaleHook", e);
             }
         }
         // default vanilla logic

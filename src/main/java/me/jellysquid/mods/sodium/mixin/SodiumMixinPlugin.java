@@ -128,7 +128,7 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
         ModFile modFile = modFileInfo.getFile();
         Set<Path> rootPaths = new HashSet<>();
         // This allows us to see it from multiple sourcesets if need be
-        for(String basePackage : new String[] { "core", "modcompat" }) {
+        for(String basePackage : new String[] { "core", "features", "workarounds", "modcompat" }) {
             Path mixinPackagePath = modFile.findResource(String.join("/", "me", "jellysquid", "mods", "sodium", "mixin", basePackage));
             if(Files.exists(mixinPackagePath)) {
                 rootPaths.add(mixinPackagePath.getParent().toAbsolutePath());
@@ -145,7 +145,7 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
                         .filter(this::isMixinEnabled)
                         .forEach(possibleMixinClasses::add);
             } catch(IOException e) {
-                e.printStackTrace();
+                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in SodiumMixinPlugin", e);
             }
         }
 

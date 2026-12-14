@@ -50,7 +50,17 @@ public class ResourcePackScanner {
      * A warning is shown for resource packs which replace the default light.glsl and fog.glsl shaders.
      * Detailed information on shader files replaced by resource packs is printed in the client log.
      */
+    /**
+     * Minecraft 1.16.5 has no core shader system (it was introduced in 1.17), so resource packs cannot ship
+     * shaders that conflict with the chunk renderer. Keep the scan available for ports that re-enable it.
+     */
+    private static final boolean CORE_SHADERS_SUPPORTED = false;
+
     public static void checkIfCoreShaderLoaded(ResourceManager manager) {
+        if (!CORE_SHADERS_SUPPORTED) {
+            return;
+        }
+
         var outputs = manager.listPacks()
                 .filter(ResourcePackScanner::isExternalResourcePack)
                 .map(ResourcePackScanner::scanResources)

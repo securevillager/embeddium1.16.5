@@ -1,6 +1,7 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import net.fabricmc.loom.task.RemapJarTask
 import org.embeddedt.embeddium.gradle.versioning.ProjectVersioner
+import xyz.wagyourtail.jvmdg.gradle.task.DowngradeJar
 import xyz.wagyourtail.jvmdg.gradle.task.ShadeJar
 
 plugins {
@@ -38,7 +39,7 @@ base {
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
 // java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-val extraSourceSets = arrayOf("legacy", "compat")
+val extraSourceSets = arrayOf("compat")
 
 sourceSets {
     val main = getByName("main")
@@ -157,6 +158,15 @@ dependencies {
     annotationProcessor("org.projectlombok:lombok:1.18.30")
 
     shadow("org.joml:joml:1.10.5")
+
+    // Source-level consistency tests (no Minecraft classes required)
+    testImplementation(platform("org.junit:junit-bom:5.10.2"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 tasks.processResources {
@@ -197,6 +207,13 @@ tasks.named<ShadowJar>("shadowJar").configure {
 
 }
 
+// The downgrader must consume the shadowed jar, not the plain `jar` task output. Otherwise the relocated
+// JOML / MixinExtras classes and the compat source set never make it into the final mod jar.
+tasks.named<DowngradeJar>("downgradeJar") {
+    dependsOn(tasks.shadowJar)
+    inputFile = tasks.shadowJar.get().archiveFile
+}
+
 tasks.named<RemapJarTask>("remapJar") {
     dependsOn("shadeDowngradedApi")
     archiveClassifier = ""
@@ -220,11 +237,10 @@ publishing {
 }
 
 publishMods {
-    file = tasks.shadowJar.get().archiveFile
+    file = tasks.named<RemapJarTask>("remapJar").get().archiveFile
     changelog = "https://github.com/embeddedt/embeddium/wiki/Changelog"
     type = STABLE
     modLoaders.add("forge")
-    modLoaders.add("neoforge")
 
     curseforge {
         projectId = "908741"

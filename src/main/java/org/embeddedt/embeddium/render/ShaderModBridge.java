@@ -20,7 +20,7 @@ public class ShaderModBridge {
             shadersEnabled = MethodHandles.lookup().unreflect(irisApiClass.getDeclaredMethod("isShaderPackInUse")).bindTo(irisApiInstance);
             shaderOpenScreen =  MethodHandles.lookup().unreflect(irisApiClass.getDeclaredMethod("openMainIrisScreenObj", Object.class)).bindTo(irisApiInstance);
         } catch (NoSuchMethodException e) {
-            e.printStackTrace();
+            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in ShaderModBridge", e);
         } catch (Throwable ignored) {
         }
         SHADERS_ENABLED = shadersEnabled;
@@ -71,7 +71,7 @@ public class ShaderModBridge {
             try {
                 return SHADERS_OPEN_SCREEN.invoke(parentScreen);
             } catch(Throwable e) {
-                e.printStackTrace();
+                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in ShaderModBridge", e);
             }
         }
         return null;

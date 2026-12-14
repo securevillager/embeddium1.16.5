@@ -167,7 +167,7 @@ public class WorldSliceLocalGenerator {
         try {
             Files.write(new File("/tmp/WorldSliceLocal.class").toPath(), createWrapperClassBytecode(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch(IOException e) {
-            e.printStackTrace();
+            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in WorldSliceLocalGenerator", e);
         }
     }
 

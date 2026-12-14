@@ -65,7 +65,7 @@ public class SpriteFinderCache {
                                 bootstrapType, invocationType,
                                 SPRITE_FINDER_HANDLE, invocationType).getTarget().invokeExact((SpriteFinder)fabricFinder);
                     } catch(Throwable e) {
-                        e.printStackTrace();
+                        org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in SpriteFinderCache", e);
                     }
                     blockAtlasSpriteFinder = finder;
                 }

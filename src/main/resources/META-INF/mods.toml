@@ -20,12 +20,18 @@ description = '''
 Stub, to allow mods detecting Rubidium to function as expected.
 '''
 
-# Enforce new enough Oculus
 [[dependencies.embeddium]]
-modId = "oculus"
-mandatory = false
-versionRange = "(1.6.15,)"
-ordering = "BEFORE"
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.16.5,1.17)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.embeddium]]
+modId = "forge"
+mandatory = true
+versionRange = "[36,)"
+ordering = "NONE"
 side = "CLIENT"
 
 # The new config screen supersedes TexTrue's Embeddium Options

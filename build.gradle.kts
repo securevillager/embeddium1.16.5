@@ -6,7 +6,7 @@ import xyz.wagyourtail.jvmdg.gradle.task.ShadeJar
 
 plugins {
     id("idea")
-    id("dev.architectury.loom") version("1.7.413")
+    id("dev.architectury.loom") version("1.7.423")
     id("maven-publish")
 
     id("me.modmuss50.mod-publish-plugin") version("0.3.4")
@@ -37,7 +37,7 @@ base {
 }
 
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
-// java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 val extraSourceSets = arrayOf("compat")
 

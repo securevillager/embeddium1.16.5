@@ -18,6 +18,7 @@ import net.minecraft.world.level.storage.WritableLevelData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -25,70 +26,79 @@ import java.util.Random;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-// Use a very low priority so most injects into doAnimateTick will still work
+/**
+ * Optimizes the ambient particle path using the 1.16.5 ClientWorld API.
+ */
 @Mixin(value = ClientLevel.class, priority = 500)
 public abstract class ClientLevelMixin extends Level {
-    protected ClientLevelMixin(WritableLevelData levelData, ResourceKey<Level> dimension, DimensionType dimensionType, Supplier<ProfilerFiller> profiler, boolean isClientSide, boolean isDebug, long biomeZoomSeed) {
+    protected ClientLevelMixin(WritableLevelData levelData, ResourceKey<Level> dimension, DimensionType dimensionType,
+                               Supplier<ProfilerFiller> profiler, boolean isClientSide, boolean isDebug, long biomeZoomSeed) {
         super(levelData, dimension, dimensionType, profiler, isClientSide, isDebug, biomeZoomSeed);
     }
 
     @Shadow
-    private void lambda$doAnimateTick$4(BlockPos.MutableBlockPos pos, AmbientParticleSettings settings) {
-        throw new AssertionError();
-    }
+    protected abstract void trySpawnDripParticles(BlockPos pos, BlockState state, ParticleOptions particle, boolean isFaceSturdy);
 
+    @Unique
     private BlockPos.MutableBlockPos embeddium$particlePos;
-    private final Consumer<AmbientParticleSettings> embeddium$particleSettingsConsumer = settings -> lambda$doAnimateTick$4(embeddium$particlePos, settings);
 
-    @Shadow
-    protected abstract void trySpawnDripParticles(BlockPos p_104690_, BlockState p_104691_, ParticleOptions p_104692_, boolean p_104693_);
+    @Unique
+    private final Consumer<AmbientParticleSettings> embeddium$particleSettingsConsumer = settings -> {
+        if (settings.canSpawn(this.random)) {
+            BlockPos.MutableBlockPos pos = this.embeddium$particlePos;
+            this.addParticle(settings.getOptions(),
+                    (double) pos.getX() + this.random.nextDouble(),
+                    (double) pos.getY() + this.random.nextDouble(),
+                    (double) pos.getZ() + this.random.nextDouble(),
+                    0.0D, 0.0D, 0.0D);
+        }
+    };
 
     /**
      * @author embeddedt
-     * @reason Use singlethreaded random to avoid AtomicLong overhead
+     * @reason Reuse a lightweight random implementation instead of allocating Random every client tick.
      */
     @Redirect(method = "animateTick", at = @At(value = "NEW", target = "()Ljava/util/Random;"))
-    private Random createLocal() {
+    private Random embeddium$createLocalRandom() {
         return new XoRoShiRoRandom();
     }
 
     /**
      * @author embeddedt
-     * @reason Avoid allocations & do some misc optimizations. Partially based on old Sodium 0.2 mixin
+     * @reason Preserve 1.16.5 particle behavior while avoiding a capturing lambda allocation per sampled block.
      */
     @Overwrite
-    public void doAnimateTick(int xCenter, int yCenter, int zCenter, int radius, Random random, boolean drawBarriers, BlockPos.MutableBlockPos pos) {
-        int x = xCenter + (random.nextInt(radius) - random.nextInt(radius));
-        int y = yCenter + (random.nextInt(radius) - random.nextInt(radius));
-        int z = zCenter + (random.nextInt(radius) - random.nextInt(radius));
+    public void doAnimateTick(int xCenter, int yCenter, int zCenter, int radius, Random random,
+                              boolean drawBarriers, BlockPos.MutableBlockPos pos) {
+        int x = xCenter + this.random.nextInt(radius) - this.random.nextInt(radius);
+        int y = yCenter + this.random.nextInt(radius) - this.random.nextInt(radius);
+        int z = zCenter + this.random.nextInt(radius) - this.random.nextInt(radius);
 
         pos.set(x, y, z);
 
         BlockState blockState = this.getBlockState(pos);
-
         blockState.getBlock().animateTick(blockState, this, pos, random);
 
-        FluidState fluidState = blockState.getFluidState();
-
+        FluidState fluidState = this.getFluidState(pos);
         if (!fluidState.isEmpty()) {
             fluidState.animateTick(this, pos, random);
-            ParticleOptions particleoptions = fluidState.getDripParticle();
-            if (particleoptions != null && random.nextInt(10) == 0) {
-                boolean flag = blockState.isFaceSturdy(this, pos, Direction.DOWN);
-                BlockPos blockpos = pos.below();
-                this.trySpawnDripParticles(blockpos, this.getBlockState(blockpos), particleoptions, flag);
+            ParticleOptions dripParticle = fluidState.getDripParticle();
+            if (dripParticle != null && this.random.nextInt(10) == 0) {
+                boolean isFaceSturdy = blockState.isFaceSturdy(this, pos, Direction.DOWN);
+                BlockPos below = pos.below();
+                this.trySpawnDripParticles(below, this.getBlockState(below), dripParticle, isFaceSturdy);
             }
         }
 
-        if (drawBarriers && blockState.getBlock() == Blocks.BARRIER) {
-            this.addParticle(ParticleTypes.BARRIER, (double)x + 0.5D, (double)y + 0.5D, (double)z + 0.5D, 0.0D, 0.0D, 0.0D);
+        if (drawBarriers && blockState.is(Blocks.BARRIER)) {
+            this.addParticle(ParticleTypes.BARRIER,
+                    (double) x + 0.5D, (double) y + 0.5D, (double) z + 0.5D,
+                    0.0D, 0.0D, 0.0D);
         }
 
         if (!blockState.isCollisionShapeFullBlock(this, pos)) {
-            // This dance looks ridiculous over just calling the lambda, but it's needed because mod mixins target the ifPresent call.
-            // The important part (skipping the allocation) still happens.
-            embeddium$particlePos = pos;
-            this.getBiome(pos).getAmbientParticle().ifPresent(embeddium$particleSettingsConsumer);
+            this.embeddium$particlePos = pos;
+            this.getBiome(pos).getAmbientParticle().ifPresent(this.embeddium$particleSettingsConsumer);
         }
     }
 }

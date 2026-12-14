@@ -10,6 +10,7 @@ import me.jellysquid.mods.sodium.client.model.light.data.QuadLightData;
 import me.jellysquid.mods.sodium.client.model.quad.ModelQuadView;
 import me.jellysquid.mods.sodium.client.util.ModelQuadUtil;
 import net.minecraft.client.color.block.BlockColors;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,8 +77,7 @@ public class ForgeLightPipeline implements LightPipeline {
         } else {
             forgeQuad = generateForgeQuad(quad, false);
         }
-        if(true) throw new UnsupportedOperationException("TODO");
-        //forgeLighter.process(consumer, EMPTY, forgeQuad, OverlayTexture.NO_OVERLAY);
+        forgeLighter.process(consumer, EMPTY, forgeQuad, OverlayTexture.NO_OVERLAY);
         System.arraycopy(consumer.lm, 0, out.lm, 0, 4);
         System.arraycopy(consumer.brightness, 0, out.br, 0, 4);
     }

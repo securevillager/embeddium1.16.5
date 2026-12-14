@@ -24,8 +24,7 @@ public class IncompatibleModManager {
                 ModLoader.get().addWarning(new ModLoadingWarning(selfInfo, ModLoadingStage.SIDED_SETUP, "Embeddium includes FFAPI support as of 0.3.20, Lazurite should be removed"));
             });
         }
-        // TODO: Enable
-        if (true || SodiumClientMod.options().advanced.disableIncompatibleModWarnings) {
+        if (SodiumClientMod.options().advanced.disableIncompatibleModWarnings) {
             return;
         }
         String[] modDeclarationList = INCOMPATIBLE_MODS.stream().filter(ModDeclaration::matches).map(ModDeclaration::toString).toArray(String[]::new);

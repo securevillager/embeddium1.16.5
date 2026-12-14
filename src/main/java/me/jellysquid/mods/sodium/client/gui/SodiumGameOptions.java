@@ -12,9 +12,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TranslatableComponent;
 import org.embeddedt.embeddium.config.ConfigMigrator;
 
-import java.io.FileReader;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -117,8 +117,13 @@ public class SodiumGameOptions {
         boolean resaveConfig = true;
 
         if (Files.exists(path)) {
-            try (FileReader reader = new FileReader(path.toFile())) {
+            try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 config = GSON.fromJson(reader, SodiumGameOptions.class);
+                if (config == null) {
+                    SodiumClientMod.logger().warn("Configuration file '{}' is empty or contains JSON null; using default settings", path);
+                    config = new SodiumGameOptions();
+                    resaveConfig = false;
+                }
             } catch (IOException e) {
                 throw new RuntimeException("Could not parse config", e);
             } catch (JsonSyntaxException e) {

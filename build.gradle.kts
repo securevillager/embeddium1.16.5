@@ -226,7 +226,8 @@ publishing {
     }
     publications {
         this.create<MavenPublication>("mavenJava") {
-            artifact(tasks.named("shadowJar"))
+            // Publish the same remapped, Java-downgraded artifact that is distributed to players.
+            artifact(tasks.named("remapJar"))
             artifact(tasks.named("remapSourcesJar"))
         }
     }

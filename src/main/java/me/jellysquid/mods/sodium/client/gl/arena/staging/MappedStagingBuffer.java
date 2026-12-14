@@ -105,7 +105,7 @@ public class MappedStagingBuffer implements StagingBuffer {
             commandList.copyBufferSubData(this.mappedBuffer.buffer, command.buffer, command.readOffset, command.writeOffset, command.bytes);
         }
 
-        this.fencedRegions.enqueue(new FencedMemoryRegion(commandList.createFence(), bytes));
+        this.fencedRegions.enqueue(new FencedMemoryRegion(commandList.createFence(), Math.toIntExact(bytes)));
 
         this.start = this.pos;
     }

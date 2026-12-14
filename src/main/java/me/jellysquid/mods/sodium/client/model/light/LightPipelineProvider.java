@@ -4,7 +4,7 @@ import me.jellysquid.mods.sodium.client.model.light.data.LightDataAccess;
 import me.jellysquid.mods.sodium.client.model.light.flat.FlatLightPipeline;
 import me.jellysquid.mods.sodium.client.model.light.smooth.SmoothLightPipeline;
 import net.minecraftforge.common.ForgeConfig;
-import org.embeddedt.embeddium.render.chunk.light.ForgeLightPipeline;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.EnumMap;
 
@@ -15,18 +15,22 @@ import java.util.EnumMap;
  * a lighting model that is very similar logic to vanilla, but has several optimizations & fixes some visual issues.
  */
 public class LightPipelineProvider {
+    private static boolean WARNED_FORGE_PIPELINE = false;
+
     private final EnumMap<LightMode, LightPipeline> lighters = new EnumMap<>(LightMode.class);
     private final LightDataAccess lightData;
 
     public LightPipelineProvider(LightDataAccess cache) {
         this.lightData = cache;
-        if (ForgeConfig.CLIENT.experimentalForgeLightPipelineEnabled.get()) {
-            this.lighters.put(LightMode.SMOOTH, ForgeLightPipeline.smooth(cache));
-            this.lighters.put(LightMode.FLAT, ForgeLightPipeline.flat(cache));
-        } else {
-            this.lighters.put(LightMode.SMOOTH, new SmoothLightPipeline(cache));
-            this.lighters.put(LightMode.FLAT, new FlatLightPipeline(cache));
+        // The passthrough to Forge's QuadLighter (ForgeLightPipeline) relied on the 1.19+ lighting API, which does
+        // not exist in Forge 36 (1.16.5), so the built-in pipelines are always used on this port.
+        if (ForgeConfig.CLIENT.experimentalForgeLightPipelineEnabled.get() && !WARNED_FORGE_PIPELINE) {
+            WARNED_FORGE_PIPELINE = true;
+            LogManager.getLogger("Embeddium").warn("The experimental Forge light pipeline is not supported on 1.16.5; using Embeddium's lighting instead");
         }
+
+        this.lighters.put(LightMode.SMOOTH, new SmoothLightPipeline(cache));
+        this.lighters.put(LightMode.FLAT, new FlatLightPipeline(cache));
     }
 
     public LightPipeline getLighter(LightMode type) {

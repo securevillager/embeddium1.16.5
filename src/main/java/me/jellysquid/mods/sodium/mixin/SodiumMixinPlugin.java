@@ -61,9 +61,22 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
     }
 
     @Override
-    public boolean shouldApplyMixin(String s, String s1) {
+    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (UNSUPPORTED_MIXINS.contains(mixinClassName)) {
+            this.logger.warn("Skipping mixin '{}': it was written for a newer Minecraft version and has no 1.16.5 target", mixinClassName);
+            return false;
+        }
+
         return true;
     }
+
+    /**
+     * Mixins whose targets (e.g. the {@code lambda$doAnimateTick$4} @Shadow) only exist in 1.20-era code. A missing
+     * @Shadow target is fatal at class-load time, so these are skipped until they are ported.
+     */
+    private static final java.util.Set<String> UNSUPPORTED_MIXINS = java.util.Set.of(
+            "me.jellysquid.mods.sodium.mixin.features.render.world.ClientLevelMixin"
+    );
 
     private boolean isMixinEnabled(String mixin) {
         MixinOption option = this.config.getEffectiveOptionForMixin(mixin);

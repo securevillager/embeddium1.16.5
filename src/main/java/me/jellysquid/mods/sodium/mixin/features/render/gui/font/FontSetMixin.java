@@ -34,7 +34,7 @@ public abstract class FontSetMixin {
      * @author embeddedt
      * @reason avoid lambda allocation from method reference in vanilla
      */
-    @Redirect(method = "getGlyphInfo", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;computeIfAbsent(ILjava/util/function/IntFunction;)Ljava/lang/Object;"))
+    @Redirect(method = "getGlyphInfo", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;computeIfAbsent(ILjava/util/function/IntFunction;)Ljava/lang/Object;", remap = false))
     private Object getGlyphInfoFast(Int2ObjectMap<GlyphInfo> instance, int i, IntFunction<GlyphInfo> methodRef) {
         GlyphInfo info = instance.get(i);
 
@@ -50,7 +50,7 @@ public abstract class FontSetMixin {
      * @author embeddedt
      * @reason avoid lambda allocation from method reference in vanilla
      */
-    @Redirect(method = "getGlyph", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;computeIfAbsent(ILjava/util/function/IntFunction;)Ljava/lang/Object;"))
+    @Redirect(method = "getGlyph", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;computeIfAbsent(ILjava/util/function/IntFunction;)Ljava/lang/Object;", remap = false))
     private Object getGlyphFast(Int2ObjectMap<BakedGlyph> instance, int i, IntFunction<BakedGlyph> methodRef) {
         BakedGlyph glyph = instance.get(i);
 

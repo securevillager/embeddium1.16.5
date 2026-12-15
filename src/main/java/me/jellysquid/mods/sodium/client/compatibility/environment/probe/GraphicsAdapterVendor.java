@@ -2,6 +2,8 @@ package me.jellysquid.mods.sodium.client.compatibility.environment.probe;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 public enum GraphicsAdapterVendor {
     NVIDIA,
     AMD,
@@ -10,11 +12,14 @@ public enum GraphicsAdapterVendor {
 
     @NotNull
     static GraphicsAdapterVendor identifyVendorFromString(String vendor) {
-        if (vendor.startsWith("Advanced Micro Devices, Inc.") || vendor.contains("0x1002")) {
+        String normalized = vendor == null ? "" : vendor.toLowerCase(Locale.ROOT);
+
+        if (normalized.contains("advanced micro devices") || normalized.contains("amd") ||
+                normalized.contains("ati technologies") || normalized.contains("0x1002") || normalized.contains("ven_1002")) {
             return AMD;
-        } else if (vendor.startsWith("NVIDIA") || vendor.contains("0x10de")) {
+        } else if (normalized.contains("nvidia") || normalized.contains("0x10de") || normalized.contains("ven_10de")) {
             return NVIDIA;
-        } else if (vendor.startsWith("Intel") || vendor.contains("0x8086")) {
+        } else if (normalized.contains("intel") || normalized.contains("0x8086") || normalized.contains("ven_8086")) {
             return INTEL;
         }
 

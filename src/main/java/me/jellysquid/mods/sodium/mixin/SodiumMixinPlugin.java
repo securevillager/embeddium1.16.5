@@ -135,7 +135,9 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
             }
         }
 
-        Set<String> possibleMixinClasses = new HashSet<>();
+        // Files.find() does not promise an iteration order. Keep the generated mixin list stable so
+        // mixins with the same priority are not applied in a filesystem-dependent order.
+        Set<String> possibleMixinClasses = new TreeSet<>();
         for(Path rootPath : rootPaths) {
             try(Stream<Path> mixinStream = Files.find(rootPath, Integer.MAX_VALUE, (path, attrs) -> attrs.isRegularFile() && path.getFileName().toString().endsWith(".class"))) {
                 mixinStream

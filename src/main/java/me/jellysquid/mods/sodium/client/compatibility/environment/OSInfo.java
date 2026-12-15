@@ -10,7 +10,7 @@ public class OSInfo {
     }
     public static OS getOS() {
         String s = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        if(s.contains("win"))
+        if(s.startsWith("win"))
             return OS.WINDOWS;
         else if(s.contains("linux") || s.contains("unix"))
             return OS.LINUX;

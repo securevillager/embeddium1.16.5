@@ -151,7 +151,8 @@ public class GraphicsAdapterProbe {
         boolean EnumDisplayDevices(WString device, int deviceIndex, DisplayDevice displayDevice, int flags);
     }
 
-    private static class DisplayDevice extends Structure {
+    // JNA reflects over these fields from its own package, so the structure class must be public.
+    public static class DisplayDevice extends Structure {
         public int cb;
         public char[] DeviceName = new char[32];
         public char[] DeviceString = new char[128];

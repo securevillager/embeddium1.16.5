@@ -85,7 +85,7 @@ public class MixinTaintDetector implements IExtension {
             Field m = ClassInfo.class.getDeclaredField("mixins");
             m.setAccessible(true);
             mh = MethodHandles.publicLookup().unreflectGetter(m).asType(MethodType.methodType(Set.class, ClassInfo.class));
-        } catch(ReflectiveOperationException | RuntimeException e) {
+        } catch(ReflectiveOperationException | RuntimeException | LinkageError e) {
             org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
         }
         GET_MIXINS_ON_CLASS_INFO = mh;
@@ -104,6 +104,16 @@ public class MixinTaintDetector implements IExtension {
      * Bootstrap the taint detector. This should be called from a mixin plugin before any mixins are applied.
      */
     public static void initialize() {
+        try {
+            initializeInternal();
+        } catch(Throwable t) {
+            // Diagnostic-only feature that depends on Mixin internals; a different Mixin version (Forge 1.16.5 ships 0.8.4)
+            // must not be able to crash the game here.
+            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Mixin taint detection is unavailable", t);
+        }
+    }
+
+    private static void initializeInternal() {
         if(MixinEnvironment.getDefaultEnvironment().getActiveTransformer() instanceof IMixinTransformer transformer) {
             if(transformer.getExtensions() instanceof Extensions internalExtensions) {
                 var instance = new MixinTaintDetector();

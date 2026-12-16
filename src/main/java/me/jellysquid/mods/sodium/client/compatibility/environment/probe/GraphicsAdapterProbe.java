@@ -1,8 +1,8 @@
 package me.jellysquid.mods.sodium.client.compatibility.environment.probe;
 
+import com.sun.jna.Memory;
 import com.sun.jna.Native;
-import com.sun.jna.Structure;
-import com.sun.jna.WString;
+import com.sun.jna.Pointer;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
 import me.jellysquid.mods.sodium.client.compatibility.environment.OSInfo;
@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -30,9 +29,18 @@ public class GraphicsAdapterProbe {
 
         // We rely on separate detection logic for Linux because Oshi fails to find GPUs without
         // display outputs, and we can also retrieve the driver version for NVIDIA GPUs this way.
-        var results = OSInfo.getOS() == OSInfo.OS.LINUX
-                ? findAdaptersLinux()
-                : findAdaptersCrossPlatform();
+        List<GraphicsAdapterInfo> results;
+
+        try {
+            results = OSInfo.getOS() == OSInfo.OS.LINUX
+                    ? findAdaptersLinux()
+                    : findAdaptersCrossPlatform();
+        } catch (Throwable t) {
+            // GPU probing is purely informational (used for driver workarounds). It must never prevent the game
+            // from starting, so swallow everything, including java.lang.Error subclasses thrown by JNA.
+            LOGGER.warn("Graphics card probing failed, continuing without adapter information", t);
+            results = new ArrayList<>();
+        }
 
         if (results.isEmpty()) {
             LOGGER.warn("No graphics cards were found. Either you have no hardware devices supporting 3D acceleration, or " +
@@ -58,19 +66,27 @@ public class GraphicsAdapterProbe {
     private static List<GraphicsAdapterInfo> findAdaptersWindows() {
         var results = new ArrayList<GraphicsAdapterInfo>();
 
+        // DISPLAY_DEVICEW is read through a raw native buffer rather than a JNA Structure subclass. JNA's Structure
+        // support reflects over the fields of our class, which is rejected with IllegalAccessException when the mod
+        // is loaded in its own module layer on Java 9+ (e.g. Java 17/21 launching Forge 1.16.5).
         try {
+            // Freed by JNA when garbage collected (Memory#close does not exist in the JNA 4.4 bundled with 1.16.5)
+            Memory buffer = new Memory(DISPLAY_DEVICE_SIZE);
+
             for (int deviceIndex = 0; ; deviceIndex++) {
-                var displayDevice = new DisplayDevice();
-                if (!WindowsUser32.INSTANCE.EnumDisplayDevices(null, deviceIndex, displayDevice, 0)) {
+                buffer.clear();
+                buffer.setInt(OFFSET_CB, DISPLAY_DEVICE_SIZE);
+
+                if (!WindowsUser32.INSTANCE.EnumDisplayDevices(null, deviceIndex, buffer, 0)) {
                     break;
                 }
 
-                displayDevice.read();
-                if ((displayDevice.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) {
+                int stateFlags = buffer.getInt(OFFSET_STATE_FLAGS);
+                if ((stateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) {
                     continue;
                 }
 
-                String name = Native.toString(displayDevice.DeviceString).trim();
+                String name = buffer.getWideString(OFFSET_DEVICE_STRING).trim();
                 if (name.isEmpty() || name.equalsIgnoreCase("Microsoft Basic Render Driver")) {
                     continue;
                 }
@@ -84,8 +100,8 @@ public class GraphicsAdapterProbe {
                     LOGGER.info("Found graphics card: {}", info);
                 }
             }
-        } catch (LinkageError | RuntimeException e) {
-            LOGGER.warn("Failed to enumerate graphics cards using the Windows display-device API", e);
+        } catch (Throwable t) {
+            LOGGER.warn("Failed to enumerate graphics cards using the Windows display-device API", t);
         }
 
         return results;
@@ -145,28 +161,16 @@ public class GraphicsAdapterProbe {
 
     private static final int DISPLAY_DEVICE_MIRRORING_DRIVER = 0x00000008;
 
-    private interface WindowsUser32 extends StdCallLibrary {
+    // Layout of DISPLAY_DEVICEW (UTF-16): DWORD cb; WCHAR DeviceName[32]; WCHAR DeviceString[128]; DWORD StateFlags;
+    // WCHAR DeviceID[128]; WCHAR DeviceKey[128];
+    private static final int OFFSET_CB = 0;
+    private static final int OFFSET_DEVICE_STRING = 4 + 32 * 2;
+    private static final int OFFSET_STATE_FLAGS = OFFSET_DEVICE_STRING + 128 * 2;
+    private static final int DISPLAY_DEVICE_SIZE = OFFSET_STATE_FLAGS + 4 + 128 * 2 + 128 * 2; // 840 bytes
+
+    public interface WindowsUser32 extends StdCallLibrary {
         WindowsUser32 INSTANCE = Native.loadLibrary("user32", WindowsUser32.class, W32APIOptions.UNICODE_OPTIONS);
 
-        boolean EnumDisplayDevices(WString device, int deviceIndex, DisplayDevice displayDevice, int flags);
-    }
-
-    // JNA reflects over these fields from its own package, so the structure class must be public.
-    public static class DisplayDevice extends Structure {
-        public int cb;
-        public char[] DeviceName = new char[32];
-        public char[] DeviceString = new char[128];
-        public int StateFlags;
-        public char[] DeviceID = new char[128];
-        public char[] DeviceKey = new char[128];
-
-        private DisplayDevice() {
-            this.cb = this.size();
-        }
-
-        @Override
-        protected List<String> getFieldOrder() {
-            return Arrays.asList("cb", "DeviceName", "DeviceString", "StateFlags", "DeviceID", "DeviceKey");
-        }
+        boolean EnumDisplayDevices(Pointer device, int deviceIndex, Pointer displayDevice, int flags);
     }
 }

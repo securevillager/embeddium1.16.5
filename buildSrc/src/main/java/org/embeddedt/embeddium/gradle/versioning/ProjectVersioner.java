@@ -39,7 +39,7 @@ public class ProjectVersioner {
                     }
                 }
             } catch(IOException | GitAPIException e) {
-                e.printStackTrace();
+                System.err.println("Embeddium: could not read git history (" + e.getMessage() + "), using fallback version");
                 isDirty = false;
                 betaVersion = 9999;
             }

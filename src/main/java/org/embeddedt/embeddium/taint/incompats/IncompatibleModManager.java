@@ -13,6 +13,7 @@ import java.util.List;
  */
 public class IncompatibleModManager {
     private static final List<ModDeclaration> INCOMPATIBLE_MODS = ImmutableList.<ModDeclaration>builder()
+            .add(new ModDeclaration.Single("optifine", "OptiFine"))
             .add(new ModDeclaration.Single("entityculling", "Entity Culling"))
             .add(new ModDeclaration.Single("sound_physics_remastered", "Sound Physics Remastered"))
             .build();

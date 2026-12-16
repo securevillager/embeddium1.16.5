@@ -40,8 +40,8 @@ public class ProjectVersioner {
                 }
             } catch(IOException | GitAPIException e) {
                 System.err.println("Embeddium: could not read git history (" + e.getMessage() + "), using fallback version");
-                isDirty = false;
-                betaVersion = 9999;
+                // No usable git history (e.g. a source zip): use the plain release version.
+                return "%s+mc%s".formatted(modVersion, minecraftVersion);
             }
 
             if(betaVersion > 0 || isDirty) {

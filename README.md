@@ -5,6 +5,9 @@
 > **Note:** This is an unofficial Minecraft **1.16.5 / Forge 36.x** port of Embeddium. The feature list below describes
 > upstream Embeddium (1.20.1 and older); it is not supported by embeddedt or CaffeineMC. Report problems with this port
 > to whoever distributes it, not to upstream.
+>
+> **Build:** `./gradlew build` with JDK 17 (output is Java-8-downgraded). **Run:** Java 8 + Forge 1.16.5-36.2.x, using
+> `build/libs/embeddium-<version>.jar`. OptiFine is not compatible. See `CHANGES-REVIEW-FIXES.md`.
 
 
 [![Modrinth Downloads](https://img.shields.io/modrinth/dt/sk9rgfiA?label=Modrinth&labelColor=%232D2D2D)](https://modrinth.com/mod/embeddium)

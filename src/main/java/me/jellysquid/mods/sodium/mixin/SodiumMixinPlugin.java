@@ -12,10 +12,8 @@ import org.embeddedt.embeddium.asm.AnnotationProcessingEngine;
 import org.embeddedt.embeddium.config.ConfigMigrator;
 import org.embeddedt.embeddium_integrity.MixinTaintDetector;
 import org.objectweb.asm.tree.ClassNode;
-import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-import org.spongepowered.asm.util.JavaVersion;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,11 +33,6 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         MixinExtrasBootstrap.init();
-
-        if (!FMLLoader.isProduction() && JavaVersion.current() >= 17.0) {
-            this.logger.warn("Raising compatibility level to fix dev environment");
-            MixinEnvironment.setCompatibilityLevel(MixinEnvironment.CompatibilityLevel.JAVA_17);
-        }
 
         try {
             this.config = MixinConfig.load(ConfigMigrator.handleConfigMigration("embeddium-mixins.properties").toFile());
@@ -149,6 +142,12 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
             } catch(IOException e) {
                 org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in SodiumMixinPlugin", e);
             }
+        }
+
+        if (rootPaths.isEmpty() || possibleMixinClasses.isEmpty()) {
+            logger.error("No mixin classes were found for {} (scanned {} package root(s)). The mod will not work.", MODNAME, rootPaths.size());
+        } else {
+            logger.info("Registering {} mixin classes for {}", possibleMixinClasses.size(), MODNAME);
         }
 
         return new ArrayList<>(possibleMixinClasses);

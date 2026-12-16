@@ -104,6 +104,10 @@ loom {
     forge {
         mixinConfigs.add("embeddium.mixins.json")
     }
+    mixin {
+        // Must match the "refmap" entry in embeddium.mixins.json (the default would be "<project name>-refmap.json")
+        defaultRefmapName.set("embeddium-refmap.json")
+    }
     runs {
         this["client"].apply {
             mods {

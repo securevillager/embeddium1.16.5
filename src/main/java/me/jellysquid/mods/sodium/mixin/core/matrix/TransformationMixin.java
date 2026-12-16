@@ -14,12 +14,12 @@ import org.spongepowered.asm.mixin.Unique;
  */
 @Mixin(value = Transformation.class, remap = false)
 public abstract class TransformationMixin {
-    @Unique
+    @Unique(silent = true)
     public Transformation func_227985_a_(Transformation transformation) {
         return (Transformation) ((IForgeTransformationMatrix) (Object) this).compose(transformation);
     }
 
-    @Unique
+    @Unique(silent = true)
     public Transformation func_227987_b_() {
         return (Transformation) ((IForgeTransformationMatrix) (Object) this).inverse();
     }

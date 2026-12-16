@@ -89,7 +89,15 @@ public class MixinTaintDetector implements IExtension {
             org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
         }
         GET_MIXINS_ON_CLASS_INFO = mh;
-        EnforceLevel propertyLevel = EnforceLevel.valueOf(System.getProperty("embeddium.mixinTaintEnforceLevel", DEFAULT_ENFORCE_LEVEL.name()));
+        EnforceLevel propertyLevel = DEFAULT_ENFORCE_LEVEL;
+        String configuredLevel = System.getProperty("embeddium.mixinTaintEnforceLevel");
+        if (configuredLevel != null) {
+            try {
+                propertyLevel = EnforceLevel.valueOf(configuredLevel.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                LOGGER.warn("Invalid value '{}' for embeddium.mixinTaintEnforceLevel; using {}", configuredLevel, DEFAULT_ENFORCE_LEVEL);
+            }
+        }
         if(propertyLevel.ordinal() < DEFAULT_ENFORCE_LEVEL.ordinal()) {
             propertyLevel = DEFAULT_ENFORCE_LEVEL;
         }

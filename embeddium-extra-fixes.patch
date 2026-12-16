@@ -1,0 +1,313 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 2fc3c92..6f3a390 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -158,6 +158,15 @@ dependencies {
+     annotationProcessor("org.projectlombok:lombok:1.18.30")
+ 
+     shadow("org.joml:joml:1.10.5")
++
++    // Source-level consistency tests (no Minecraft classes required)
++    testImplementation(platform("org.junit:junit-bom:5.10.2"))
++    testImplementation("org.junit.jupiter:junit-jupiter")
++    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
++}
++
++tasks.test {
++    useJUnitPlatform()
+ }
+ 
+ tasks.processResources {
+diff --git a/src/main/java/me/jellysquid/mods/sodium/client/compat/modernui/MuiGuiScaleHook.java b/src/main/java/me/jellysquid/mods/sodium/client/compat/modernui/MuiGuiScaleHook.java
+index e89aac1..5ecfff0 100644
+--- a/src/main/java/me/jellysquid/mods/sodium/client/compat/modernui/MuiGuiScaleHook.java
++++ b/src/main/java/me/jellysquid/mods/sodium/client/compat/modernui/MuiGuiScaleHook.java
+@@ -40,7 +40,7 @@ public class MuiGuiScaleHook {
+             try {
+                 return ((int)calcGuiScalesMethod.invoke(null)) & 0xf;
+             } catch(Throwable e) {
+-                e.printStackTrace();
++                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MuiGuiScaleHook", e);
+             }
+         }
+         // default vanilla logic
+diff --git a/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/LateDriverScanner.java b/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/LateDriverScanner.java
+index 72dab4d..faa966f 100644
+--- a/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/LateDriverScanner.java
++++ b/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/LateDriverScanner.java
+@@ -10,6 +10,7 @@ import net.minecraft.network.chat.TranslatableComponent;
+ import org.apache.logging.log4j.LogManager;
+ import org.apache.logging.log4j.Logger;
+ import org.lwjgl.opengl.ARBDebugOutput;
++import org.lwjgl.opengl.GL;
+ import org.lwjgl.opengl.GL11;
+ 
+ import static me.jellysquid.mods.sodium.client.SodiumClientMod.MODNAME;
+@@ -44,6 +45,8 @@ public class LateDriverScanner {
+         LOGGER.info("OpenGL Renderer: {}", driver.renderer());
+         LOGGER.info("OpenGL Version: {}", driver.version());
+ 
++        checkOpenGLVersion(driver);
++
+         if (!isSupportedNvidiaDriver(driver)) {
+             Console.instance()
+                     .logMessage(MessageLevel.SEVERE, new TranslatableComponent("sodium.console.broken_nvidia_driver"), 30.0);
+@@ -63,6 +66,24 @@ public class LateDriverScanner {
+         }
+     }
+ 
++    /**
++     * The chunk renderer uses GLSL 330 shaders, fences and uniform buffers, so OpenGL 3.3 is the minimum. Without
++     * this check, an unsupported context (e.g. the macOS legacy 2.1 profile) fails later with an obscure shader or
++     * "function not available" error.
++     */
++    private static void checkOpenGLVersion(GLContextInfo driver) {
++        if (GL.getCapabilities().OpenGL33) {
++            return;
++        }
++
++        Console.instance()
++                .logMessage(MessageLevel.SEVERE, new TranslatableComponent("sodium.console.unsupported_opengl"), 30.0);
++
++        LOGGER.error("OpenGL 3.3 or newer is required by " + MODNAME + ", but this context reports version '{}' ({} / {}). " +
++                "The game will most likely fail to render terrain. Update your graphics drivers, or remove " + MODNAME + ".",
++                driver.version(), driver.vendor(), driver.renderer());
++    }
++
+     // https://github.com/CaffeineMC/sodium-fabric/issues/1486
+     // The way which NVIDIA tries to detect the Minecraft process could not be circumvented until fairly recently
+     // So we require that an up-to-date graphics driver is installed so that our workarounds can disable the Threaded
+diff --git a/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/ResourcePackScanner.java b/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/ResourcePackScanner.java
+index 36f47b7..ebc73a1 100644
+--- a/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/ResourcePackScanner.java
++++ b/src/main/java/me/jellysquid/mods/sodium/client/compatibility/checks/ResourcePackScanner.java
+@@ -50,7 +50,17 @@ public class ResourcePackScanner {
+      * A warning is shown for resource packs which replace the default light.glsl and fog.glsl shaders.
+      * Detailed information on shader files replaced by resource packs is printed in the client log.
+      */
++    /**
++     * Minecraft 1.16.5 has no core shader system (it was introduced in 1.17), so resource packs cannot ship
++     * shaders that conflict with the chunk renderer. Keep the scan available for ports that re-enable it.
++     */
++    private static final boolean CORE_SHADERS_SUPPORTED = false;
++
+     public static void checkIfCoreShaderLoaded(ResourceManager manager) {
++        if (!CORE_SHADERS_SUPPORTED) {
++            return;
++        }
++
+         var outputs = manager.listPacks()
+                 .filter(ResourcePackScanner::isExternalResourcePack)
+                 .map(ResourcePackScanner::scanResources)
+diff --git a/src/main/java/me/jellysquid/mods/sodium/mixin/MixinClassValidator.java b/src/main/java/me/jellysquid/mods/sodium/mixin/MixinClassValidator.java
+index c079aab..c549f7c 100644
+--- a/src/main/java/me/jellysquid/mods/sodium/mixin/MixinClassValidator.java
++++ b/src/main/java/me/jellysquid/mods/sodium/mixin/MixinClassValidator.java
+@@ -18,7 +18,7 @@ public class MixinClassValidator {
+         try {
+             bytecode = Files.readAllBytes(classPath);
+         } catch (IOException e) {
+-            e.printStackTrace();
++            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinClassValidator", e);
+             return false;
+         }
+ 
+diff --git a/src/main/java/me/jellysquid/mods/sodium/mixin/SodiumMixinPlugin.java b/src/main/java/me/jellysquid/mods/sodium/mixin/SodiumMixinPlugin.java
+index f993f72..710f3ee 100644
+--- a/src/main/java/me/jellysquid/mods/sodium/mixin/SodiumMixinPlugin.java
++++ b/src/main/java/me/jellysquid/mods/sodium/mixin/SodiumMixinPlugin.java
+@@ -145,7 +145,7 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
+                         .filter(this::isMixinEnabled)
+                         .forEach(possibleMixinClasses::add);
+             } catch(IOException e) {
+-                e.printStackTrace();
++                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in SodiumMixinPlugin", e);
+             }
+         }
+ 
+diff --git a/src/main/java/org/embeddedt/embeddium/render/ShaderModBridge.java b/src/main/java/org/embeddedt/embeddium/render/ShaderModBridge.java
+index 34c6b5e..66ddced 100644
+--- a/src/main/java/org/embeddedt/embeddium/render/ShaderModBridge.java
++++ b/src/main/java/org/embeddedt/embeddium/render/ShaderModBridge.java
+@@ -20,7 +20,7 @@ public class ShaderModBridge {
+             shadersEnabled = MethodHandles.lookup().unreflect(irisApiClass.getDeclaredMethod("isShaderPackInUse")).bindTo(irisApiInstance);
+             shaderOpenScreen =  MethodHandles.lookup().unreflect(irisApiClass.getDeclaredMethod("openMainIrisScreenObj", Object.class)).bindTo(irisApiInstance);
+         } catch (NoSuchMethodException e) {
+-            e.printStackTrace();
++            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in ShaderModBridge", e);
+         } catch (Throwable ignored) {
+         }
+         SHADERS_ENABLED = shadersEnabled;
+@@ -71,7 +71,7 @@ public class ShaderModBridge {
+             try {
+                 return SHADERS_OPEN_SCREEN.invoke(parentScreen);
+             } catch(Throwable e) {
+-                e.printStackTrace();
++                org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in ShaderModBridge", e);
+             }
+         }
+         return null;
+diff --git a/src/main/java/org/embeddedt/embeddium/render/frapi/SpriteFinderCache.java b/src/main/java/org/embeddedt/embeddium/render/frapi/SpriteFinderCache.java
+index 00bcf18..2cde218 100644
+--- a/src/main/java/org/embeddedt/embeddium/render/frapi/SpriteFinderCache.java
++++ b/src/main/java/org/embeddedt/embeddium/render/frapi/SpriteFinderCache.java
+@@ -65,7 +65,7 @@ public class SpriteFinderCache {
+                                 bootstrapType, invocationType,
+                                 SPRITE_FINDER_HANDLE, invocationType).getTarget().invokeExact((SpriteFinder)fabricFinder);
+                     } catch(Throwable e) {
+-                        e.printStackTrace();
++                        org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in SpriteFinderCache", e);
+                     }
+                     blockAtlasSpriteFinder = finder;
+                 }
+diff --git a/src/main/java/org/embeddedt/embeddium/render/world/WorldSliceLocalGenerator.java b/src/main/java/org/embeddedt/embeddium/render/world/WorldSliceLocalGenerator.java
+index dd418b9..3eece2b 100644
+--- a/src/main/java/org/embeddedt/embeddium/render/world/WorldSliceLocalGenerator.java
++++ b/src/main/java/org/embeddedt/embeddium/render/world/WorldSliceLocalGenerator.java
+@@ -167,7 +167,7 @@ public class WorldSliceLocalGenerator {
+         try {
+             Files.write(new File("/tmp/WorldSliceLocal.class").toPath(), createWrapperClassBytecode(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+         } catch(IOException e) {
+-            e.printStackTrace();
++            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in WorldSliceLocalGenerator", e);
+         }
+     }
+ 
+diff --git a/src/main/java/org/embeddedt/embeddium_integrity/MixinTaintDetector.java b/src/main/java/org/embeddedt/embeddium_integrity/MixinTaintDetector.java
+index c459558..8b687ad 100644
+--- a/src/main/java/org/embeddedt/embeddium_integrity/MixinTaintDetector.java
++++ b/src/main/java/org/embeddedt/embeddium_integrity/MixinTaintDetector.java
+@@ -86,7 +86,7 @@ public class MixinTaintDetector implements IExtension {
+             m.setAccessible(true);
+             mh = MethodHandles.publicLookup().unreflectGetter(m).asType(MethodType.methodType(Set.class, ClassInfo.class));
+         } catch(ReflectiveOperationException | RuntimeException e) {
+-            e.printStackTrace();
++            org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
+         }
+         GET_MIXINS_ON_CLASS_INFO = mh;
+         EnforceLevel propertyLevel = EnforceLevel.valueOf(System.getProperty("embeddium.mixinTaintEnforceLevel", DEFAULT_ENFORCE_LEVEL.name()));
+@@ -117,7 +117,7 @@ public class MixinTaintDetector implements IExtension {
+                     newActiveExtensions.add(instance);
+                     activeExtensionsField.set(internalExtensions, Collections.unmodifiableList(newActiveExtensions));
+                 } catch(ReflectiveOperationException | RuntimeException e) {
+-                    e.printStackTrace();
++                    org.apache.logging.log4j.LogManager.getLogger("Embeddium").error("Unexpected error in MixinTaintDetector", e);
+                 }
+             }
+         }
+diff --git a/src/main/resources/assets/sodium/lang/en_us.json b/src/main/resources/assets/sodium/lang/en_us.json
+index 8f4dc48..7c8e86d 100644
+--- a/src/main/resources/assets/sodium/lang/en_us.json
++++ b/src/main/resources/assets/sodium/lang/en_us.json
+@@ -61,6 +61,7 @@
+   "sodium.options.buttons.donate": "Support Sodium!",
+   "sodium.console.game_restart": "The game must be restarted to apply one or more video settings!",
+   "sodium.console.broken_nvidia_driver": "Your NVIDIA graphics drivers are out of date!\n  * This will cause severe performance issues and crashes when Embeddium is installed.\n  * Please update your graphics drivers to the latest version (version 536.23 or newer.)",
++  "sodium.console.unsupported_opengl": "Your graphics driver does not provide OpenGL 3.3 or newer!\n  * Embeddium requires OpenGL 3.3 and will likely fail to render the world.\n  * Please update your graphics drivers, or remove Embeddium.",
+   "sodium.console.pojav_launcher": "PojavLauncher is not supported when using Embeddium.\n  * You are very likely to run into extreme performance issues, graphical bugs, and crashes.\n  * You will be on your own if you decide to continue -- we will not help you with any bugs or crashes!",
+   "sodium.console.core_shaders_error": "The following resource packs are incompatible with Embeddium:",
+   "sodium.console.core_shaders_warn": "The following resource packs may be incompatible with Embeddium:",
+diff --git a/src/test/java/me/jellysquid/mods/sodium/mixin/MixinPackageConsistencyTest.java b/src/test/java/me/jellysquid/mods/sodium/mixin/MixinPackageConsistencyTest.java
+new file mode 100644
+index 0000000..82d078c
+--- /dev/null
++++ b/src/test/java/me/jellysquid/mods/sodium/mixin/MixinPackageConsistencyTest.java
+@@ -0,0 +1,98 @@
++package me.jellysquid.mods.sodium.mixin;
++
++import org.junit.jupiter.api.Test;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.Paths;
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Set;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++import java.util.stream.Collectors;
++import java.util.stream.Stream;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/**
++ * Source-level consistency checks that do not need Minecraft on the classpath.
++ *
++ * <p>They guard against the regression where {@link SodiumMixinPlugin} only scanned some of the mixin packages
++ * (leaving dozens of mixins silently unapplied), and against mixin packages that have no {@link MixinConfig} rule.
++ */
++class MixinPackageConsistencyTest {
++    private static final Path MIXIN_ROOT = Paths.get("src/main/java/me/jellysquid/mods/sodium/mixin");
++
++    private static String read(String file) throws IOException {
++        return new String(Files.readAllBytes(MIXIN_ROOT.resolve(file)), StandardCharsets.UTF_8);
++    }
++
++    /** Dotted sub-packages (relative to the mixin root) that directly contain at least one .java file. */
++    private static Set<String> mixinPackages() throws IOException {
++        Set<String> packages = new HashSet<>();
++        try (Stream<Path> stream = Files.walk(MIXIN_ROOT)) {
++            for (Path p : stream.filter(x -> x.toString().endsWith(".java")).collect(Collectors.toList())) {
++                Path parent = MIXIN_ROOT.relativize(p).getParent();
++                if (parent != null) {
++                    packages.add(parent.toString().replace('/', '.').replace('\\', '.'));
++                }
++            }
++        }
++        return packages;
++    }
++
++    @Test
++    void pluginScansEveryTopLevelMixinPackage() throws IOException {
++        Matcher array = Pattern.compile("new String\\[\\]\\s*\\{([^}]*)}").matcher(read("SodiumMixinPlugin.java"));
++        assertTrue(array.find(), "Could not find the scanned package list in SodiumMixinPlugin");
++
++        Set<String> scanned = new HashSet<>();
++        Matcher name = Pattern.compile("\"(\\w+)\"").matcher(array.group(1));
++        while (name.find()) {
++            scanned.add(name.group(1));
++        }
++
++        List<String> unscanned = new ArrayList<>();
++        for (String pkg : mixinPackages()) {
++            String top = pkg.split("\\.")[0];
++            if (!scanned.contains(top) && !unscanned.contains(pkg)) {
++                unscanned.add(pkg);
++            }
++        }
++
++        assertEquals(new ArrayList<String>(), unscanned,
++                "These mixin packages exist but are never scanned by SodiumMixinPlugin, so they would never be applied");
++    }
++
++    @Test
++    void everyMixinPackageHasAConfigRule() throws IOException {
++        Set<String> rules = new HashSet<>();
++        Matcher rule = Pattern.compile("addMixinRule\\(\"([^\"]+)\"").matcher(read("MixinConfig.java"));
++        while (rule.find()) {
++            rules.add(rule.group(1));
++        }
++
++        List<String> missing = new ArrayList<>();
++        for (String pkg : mixinPackages()) {
++            if (pkg.startsWith("modcompat")) {
++                continue; // modcompat rules are generated at runtime from the loaded mod list
++            }
++            String[] parts = pkg.split("\\.");
++            boolean covered = false;
++            for (int i = parts.length; i >= 1 && !covered; i--) {
++                covered = rules.contains(String.join(".", java.util.Arrays.copyOf(parts, i)));
++            }
++            if (!covered) {
++                missing.add(pkg);
++            }
++        }
++
++        assertEquals(new ArrayList<String>(), missing,
++                "These mixin packages have no MixinConfig rule (and no parent rule), so they would be disabled");
++    }
++}

@@ -1,6 +1,5 @@
 package org.embeddedt.embeddium.api.render.clouds;
 
-import net.minecraft.client.Options;
 import org.embeddedt.embeddium.api.eventbus.EmbeddiumEvent;
 import org.embeddedt.embeddium.api.eventbus.EventHandlerRegistrar;
 import org.jetbrains.annotations.ApiStatus;
@@ -25,7 +24,7 @@ public class ModifyCloudRenderingEvent extends EmbeddiumEvent {
     }
 
     /**
-     * Set the render distance that will be used for cloud rendering. The default is to use {@link Options#getEffectiveRenderDistance()}.
+     * Set the render distance that will be used for cloud rendering. By default, the current cloud distance option is used.
      * @param distance new render distance
      */
     public void setCloudRenderDistance(int distance) {

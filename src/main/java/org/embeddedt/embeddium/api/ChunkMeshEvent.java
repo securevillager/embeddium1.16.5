@@ -16,8 +16,8 @@ import java.util.Objects;
 /**
  * This event is fired by Embeddium to allow mods to add their own custom geometry to chunks as they are being meshed.
  *
- * <p>In vanilla, mods often accomplish this by using a <a href="https://github.com/BluSunrize/ImmersiveEngineering/blob/1.18.2/src/main/java/blusunrize/immersiveengineering/mixin/coremods/client/RebuildTaskMixin.java">mixin</a></a>
- * into {@link net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk.RebuildTask}, but that is hacky and does not
+ * <p>In vanilla, mods often accomplish this by using a <a href="https://github.com/BluSunrize/ImmersiveEngineering/blob/1.18.2/src/main/java/blusunrize/immersiveengineering/mixin/coremods/client/RebuildTaskMixin.java">mixin</a>
+ * into the vanilla chunk rebuild task, but that is hacky and does not
  * work with Embeddium as it doesn't use vanilla's chunk task classes.
  *
  * <p>This event is fired on the main thread, and provides the world being rendered and the section position. If you

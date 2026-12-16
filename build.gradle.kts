@@ -212,6 +212,9 @@ tasks.named<ShadowJar>("shadowJar").configure {
 tasks.named<DowngradeJar>("downgradeJar") {
     dependsOn(tasks.shadowJar)
     inputFile = tasks.shadowJar.get().archiveFile
+    // Compatibility sources compile against optional mods that are not part of main's classpath.
+    // The downgrader needs those classes to resolve references but does not package them.
+    classpath = sourceSets["compat"].compileClasspath
 }
 
 tasks.named<RemapJarTask>("remapJar") {

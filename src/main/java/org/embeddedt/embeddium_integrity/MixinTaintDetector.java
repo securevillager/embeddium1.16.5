@@ -38,7 +38,7 @@ public class MixinTaintDetector implements IExtension {
      */
     private static final List<String> TARGET_PREFIXES = List.of("me.jellysquid.mods.sodium", "org.embeddedt.embeddium");
     /**
-     * A method handle used to read the package-private {@link ClassInfo#mixins} field. We need this to find out
+     * A method handle used to read the package-private {@code ClassInfo.mixins} field. We need this to find out
      * about mixins before they are applied.
      */
     private static final MethodHandle GET_MIXINS_ON_CLASS_INFO;

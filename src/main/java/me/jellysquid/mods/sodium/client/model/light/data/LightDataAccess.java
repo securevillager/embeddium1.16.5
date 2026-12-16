@@ -181,7 +181,7 @@ public abstract class LightDataAccess {
 
     /**
      * Like {@link #getLightmap(int)}, but checks {@link #unpackEM(int)} first and returns
-     * the {@link LightTexture#FULL_BRIGHT fullbright lightmap} if emissive.
+     * the fullbright lightmap if emissive.
      *
      * <p>This method's logic is equivalent to
      * {@link LevelRenderer#getLightColor(BlockAndTintGetter, BlockPos)}.

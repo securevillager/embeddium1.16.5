@@ -5,12 +5,11 @@ import net.caffeinemc.mods.sodium.api.vertex.format.VertexFormatDescription;
 import net.caffeinemc.mods.sodium.api.vertex.serializer.VertexSerializer;
 import org.lwjgl.system.MemoryUtil;
 import org.objectweb.asm.*;
-import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VertexSerializerFactory {
-    private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
+    private static final GeneratedClassLoader CLASS_LOADER = new GeneratedClassLoader(VertexSerializerFactory.class.getClassLoader());
 
     public static Bytecode generate(VertexFormatDescription srcFormat, VertexFormatDescription dstFormat, String identifier) {
         var memoryCopies = createMemoryTransferList(srcFormat, dstFormat);
@@ -220,10 +219,17 @@ public class VertexSerializerFactory {
     }
 
     public static Class<?> define(Bytecode bytecode) {
-        try {
-            return LOOKUP.defineClass(bytecode.data);
-        } catch (IllegalAccessException e) {
-            throw new RuntimeException("Failed to access generated class", e);
+        return CLASS_LOADER.define(bytecode.data);
+    }
+
+    private static final class GeneratedClassLoader extends ClassLoader {
+        private GeneratedClassLoader(ClassLoader parent) {
+            super(parent);
+        }
+
+        private Class<?> define(byte[] bytecode) {
+            String className = new ClassReader(bytecode).getClassName().replace('/', '.');
+            return defineClass(className, bytecode, 0, bytecode.length);
         }
     }
 
